@@ -1,0 +1,184 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Header } from './components/Header';
+import { MapContainer } from './components/MapContainer';
+import { SignalFeed } from './components/SignalFeed';
+import { EvidenceInspector } from './components/EvidenceInspector';
+import { CitizenModal } from './components/CitizenModal';
+import { FieldApp } from './components/FieldApp';
+import { api } from './services/api';
+import type { SensorData, Incident, Complaint } from './services/api';
+
+export function App() {
+  const [activeRole, setActiveRole] = useState<'AUTHORITY' | 'FIELD' | 'CITIZEN'>('AUTHORITY');
+  const [sensors, setSensors] = useState<SensorData[]>([]);
+  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
+  const [isCitizenModalOpen, setIsCitizenModalOpen] = useState(false);
+  const [isSimulating, setIsSimulating] = useState(false);
+
+  // Poll backend data every 3 seconds for real-time synchronization
+  const fetchData = useCallback(async () => {
+    try {
+      const [sensorRes, incidentRes, complaintRes] = await Promise.all([
+        api.getLiveSensors(),
+        api.getActiveIncidents(),
+        api.getComplaints()
+      ]);
+
+      setSensors(sensorRes);
+      setIncidents(incidentRes);
+      setComplaints(complaintRes);
+
+      // Auto-select first incident if none selected or previous disappeared
+      if (incidentRes.length > 0) {
+        if (!selectedIncidentId || !incidentRes.some(i => i.id === selectedIncidentId)) {
+          setSelectedIncidentId(incidentRes[0].id);
+        }
+      } else {
+        setSelectedIncidentId(null);
+      }
+    } catch (err) {
+      console.error("Polling error:", err);
+    }
+  }, [selectedIncidentId]);
+
+  useEffect(() => {
+    fetchData();
+    const interval = setInterval(fetchData, 3000);
+    return () => clearInterval(interval);
+  }, [fetchData]);
+
+  // Scenario Simulator Trigger Handler
+  const handleTriggerScenario = async (step: number) => {
+    setIsSimulating(true);
+    try {
+      await api.triggerScenarioStep(step, "ZONE_A");
+      await fetchData();
+    } catch (err) {
+      console.error("Scenario error:", err);
+    } finally {
+      setIsSimulating(false);
+    }
+  };
+
+  // Reset Demo State Handler
+  const handleResetDemo = async () => {
+    setIsSimulating(true);
+    try {
+      await api.resetSimulator();
+      setSelectedIncidentId(null);
+      await fetchData();
+    } catch (err) {
+      console.error("Reset error:", err);
+    } finally {
+      setIsSimulating(false);
+    }
+  };
+
+  // Human Verification Handler
+  const handleVerifyIncident = async (id: string) => {
+    try {
+      await api.verifyIncident(id);
+      await fetchData();
+    } catch (err) {
+      console.error("Verify error:", err);
+    }
+  };
+
+  // Field Assignment Handler
+  const handleAssignIncident = async (id: string, teamName: string) => {
+    try {
+      await api.assignIncident(id, teamName);
+      await fetchData();
+    } catch (err) {
+      console.error("Assign error:", err);
+    }
+  };
+
+  // Citizen Complaint Submission Handler
+  const handleSubmitComplaint = async (text: string, lat: number, lng: number, zoneId: string) => {
+    try {
+      await api.submitComplaint({ text, lat, lng, zone_id: zoneId });
+      await fetchData();
+    } catch (err) {
+      console.error("Submit complaint error:", err);
+    }
+  };
+
+  // Calculate Average Data Trust Score
+  const avgDataTrust = sensors.length > 0
+    ? sensors.reduce((acc, s) => acc + (s.data_trust?.score_pct || 0), 0) / sensors.length
+    : 98.0;
+
+  const selectedIncident = incidents.find(i => i.id === selectedIncidentId) || null;
+
+  return (
+    <div className="h-screen w-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden font-sans">
+      
+      {/* Top Header */}
+      <Header
+        activeRole={activeRole}
+        setActiveRole={setActiveRole}
+        avgDataTrust={avgDataTrust}
+        activeIncidentCount={incidents.length}
+        onTriggerScenario={handleTriggerScenario}
+        onResetDemo={handleResetDemo}
+        isSimulating={isSimulating}
+        onOpenCitizenModal={() => setIsCitizenModalOpen(true)}
+      />
+
+      {/* Main View Area */}
+      {activeRole === 'FIELD' ? (
+        <main className="flex-1 overflow-y-auto bg-slate-950">
+          <FieldApp onBackToAuthority={() => setActiveRole('AUTHORITY')} />
+        </main>
+      ) : (
+        <main className="flex-1 p-3 gap-3 grid grid-cols-1 lg:grid-cols-12 overflow-hidden bg-slate-950">
+          
+          {/* Left Column (3 cols): Live Signal Feed & Fused Alerts */}
+          <div className="lg:col-span-3 h-full overflow-hidden">
+            <SignalFeed
+              incidents={incidents}
+              complaints={complaints}
+              selectedIncidentId={selectedIncidentId}
+              onSelectIncident={(id) => setSelectedIncidentId(id)}
+              onOpenCitizenModal={() => setIsCitizenModalOpen(true)}
+            />
+          </div>
+
+          {/* Center Column (5 cols): Interactive Leaflet Intelligence Map */}
+          <div className="lg:col-span-5 h-full overflow-hidden">
+            <MapContainer
+              sensors={sensors}
+              incidents={incidents}
+              complaints={complaints}
+              selectedIncidentId={selectedIncidentId}
+              onSelectIncident={(id) => setSelectedIncidentId(id)}
+            />
+          </div>
+
+          {/* Right Column (4 cols): Explainable Evidence Inspector */}
+          <div className="lg:col-span-4 h-full overflow-hidden">
+            <EvidenceInspector
+              incident={selectedIncident}
+              onVerify={handleVerifyIncident}
+              onAssign={handleAssignIncident}
+            />
+          </div>
+
+        </main>
+      )}
+
+      {/* Citizen Complaint Modal */}
+      <CitizenModal
+        isOpen={isCitizenModalOpen}
+        onClose={() => setIsCitizenModalOpen(false)}
+        onSubmit={handleSubmitComplaint}
+      />
+
+    </div>
+  );
+}
+
+export default App;
