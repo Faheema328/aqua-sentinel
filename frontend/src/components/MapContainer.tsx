@@ -183,8 +183,8 @@ export const MapContainer: React.FC<MapContainerProps> = ({
         <span className="text-[9px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30 uppercase">Prototype Simulation Data</span>
       </div>
 
-      <div className="absolute bottom-4 left-4 z-[400] bg-slate-950/85 backdrop-blur-md p-3 rounded-xl border border-slate-800 text-xs shadow-xl space-y-1.5">
-        <div className="font-bold text-slate-300 uppercase tracking-wider text-[10px] border-b border-slate-800 pb-1">
+      <div className="absolute bottom-4 left-4 z-[400] bg-slate-950/90 backdrop-blur-md p-3 rounded-xl border border-slate-800 text-xs shadow-xl space-y-1.5 max-h-[180px] overflow-y-auto max-w-[calc(100%-2rem)]">
+        <div className="font-bold text-slate-300 uppercase tracking-wider text-[10px] border-b border-slate-800 pb-1 sticky top-0 bg-slate-950/90 z-10">
           Map Intelligence Legend
         </div>
         <div className="flex items-center gap-2 text-slate-300">
