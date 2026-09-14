@@ -104,17 +104,20 @@ class TelemetrySimulator:
         if not zone:
             return {"error": "Zone not found"}
 
+        now = datetime.datetime.utcnow()
+
         if step == 1:
             complaint = Complaint(
                 original_text="Water pressure is very low near Dhaanish College Road since this morning. Taps are barely trickling.",
                 symptom="LOW_PRESSURE",
                 scope="STREET",
                 time_clue="SINCE_MORNING",
-                lat=zone.center_lat + 0.0008,
+                lat=zone.center_lat + 0.0010,
                 lng=zone.center_lng + 0.0010,
                 zone_id=zone_id,
                 grid_id=f"GRID_{zone_id}_1",
-                is_simulated=True
+                is_simulated=True,
+                created_at=now - datetime.timedelta(minutes=4)
             )
             db.add(complaint)
             
@@ -125,7 +128,8 @@ class TelemetrySimulator:
                     pressure_psi=52.0,
                     flow_rate_lpm=105.0,
                     data_trust_score=0.95,
-                    is_anomaly=False
+                    is_anomaly=False,
+                    recorded_at=now - datetime.timedelta(minutes=4)
                 ))
             db.commit()
 
@@ -135,11 +139,12 @@ class TelemetrySimulator:
                 symptom="LOW_PRESSURE",
                 scope="STREET",
                 time_clue="RECENT",
-                lat=zone.center_lat - 0.0012,
-                lng=zone.center_lng - 0.0009,
+                lat=zone.center_lat + 0.0002,
+                lng=zone.center_lng + 0.0001,
                 zone_id=zone_id,
                 grid_id=f"GRID_{zone_id}_1",
-                is_simulated=True
+                is_simulated=True,
+                created_at=now - datetime.timedelta(minutes=2)
             )
             db.add(complaint)
             
@@ -150,21 +155,34 @@ class TelemetrySimulator:
                     pressure_psi=38.0,
                     flow_rate_lpm=80.0,
                     data_trust_score=0.92,
-                    is_anomaly=True
+                    is_anomaly=True,
+                    recorded_at=now - datetime.timedelta(minutes=2)
                 ))
             db.commit()
 
         elif step == 3:
+            # Re-anchor timestamps of previous simulated complaints in zone to preserve deterministic 4-minute span
+            sim_complaints = db.query(Complaint).filter(
+                Complaint.zone_id == zone_id,
+                Complaint.is_simulated == True
+            ).order_by(Complaint.id.asc()).all()
+
+            if len(sim_complaints) >= 1:
+                sim_complaints[0].created_at = now - datetime.timedelta(minutes=4)
+            if len(sim_complaints) >= 2:
+                sim_complaints[1].created_at = now - datetime.timedelta(minutes=2)
+
             complaint = Complaint(
-                original_text="Complete water outage across Padappai main street! Taps are completely dry since afternoon!",
-                symptom="NO_WATER",
+                original_text="Severe water pressure collapse across Padappai main street! Taps are completely dry!",
+                symptom="LOW_PRESSURE",
                 scope="ENTIRE_STREET",
                 time_clue="SINCE_AFTERNOON",
-                lat=zone.center_lat + 0.0005,
-                lng=zone.center_lng - 0.0005,
+                lat=zone.center_lat - 0.0008,
+                lng=zone.center_lng - 0.0007,
                 zone_id=zone_id,
                 grid_id=f"GRID_{zone_id}_1",
-                is_simulated=True
+                is_simulated=True,
+                created_at=now
             )
             db.add(complaint)
             
@@ -175,7 +193,8 @@ class TelemetrySimulator:
                     pressure_psi=18.0,
                     flow_rate_lpm=35.0,
                     data_trust_score=0.96,
-                    is_anomaly=True
+                    is_anomaly=True,
+                    recorded_at=now
                 ))
             db.commit()
 
