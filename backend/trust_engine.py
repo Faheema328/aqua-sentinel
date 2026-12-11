@@ -16,7 +16,7 @@ def calculate_sensor_data_trust(
     Formula:
     Score = w_fresh * Freshness + w_avail * Availability + w_valid * Validity + w_cons * Consistency
     """
-    now = datetime.datetime.utcnow()
+    now = datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
     time_diff_mins = max(0.0, (now - latest_reading_time).total_seconds() / 60.0) if latest_reading_time else 999.0
     
     # 1. Freshness (decay constant tau = 15 mins)

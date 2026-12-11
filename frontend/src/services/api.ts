@@ -1,4 +1,4 @@
-const API_BASE = "https://aqua-sentinel-backend.onrender.com/api/v1";
+const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:8000/api/v1";
 
 export interface Complaint {
   id: number;
@@ -84,14 +84,49 @@ export interface FieldAssignment {
   }[];
 }
 
+let authToken: string | null = null;
+
+export const setAuthToken = (token: string | null) => {
+  authToken = token;
+};
+
+export const getAuthToken = () => authToken;
+
+const authHeaders = (extra: Record<string, string> = {}): Record<string, string> => {
+  const headers: Record<string, string> = { ...extra };
+  if (authToken) {
+    headers["Authorization"] = `Bearer ${authToken}`;
+  }
+  return headers;
+};
+
 export const api = {
+  login: async (username: string, password: string) => {
+    const res = await fetch(`${API_BASE}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!res.ok) {
+      throw new Error("Invalid credentials");
+    }
+    const data = await res.json();
+    setAuthToken(data.access_token);
+    return data;
+  },
+
+  logout: () => {
+    setAuthToken(null);
+  },
+
   getHealth: async () => {
     const res = await fetch(`${API_BASE}/health`);
     return res.json();
   },
 
   getComplaints: async (): Promise<Complaint[]> => {
-    const res = await fetch(`${API_BASE}/complaints`);
+    const res = await fetch(`${API_BASE}/complaints`, { headers: authHeaders() });
+    if (!res.ok) return [];
     return res.json();
   },
 
@@ -105,14 +140,15 @@ export const api = {
   },
 
   getActiveIncidents: async (): Promise<Incident[]> => {
-    const res = await fetch(`${API_BASE}/incidents/active`);
+    const res = await fetch(`${API_BASE}/incidents/active`, { headers: authHeaders() });
+    if (!res.ok) return [];
     return res.json();
   },
 
   verifyIncident: async (incidentId: string, operatorName = "Chief Operator"): Promise<any> => {
     const res = await fetch(`${API_BASE}/incidents/${incidentId}/verify`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ operator_name: operatorName }),
     });
     return res.json();
@@ -121,40 +157,45 @@ export const api = {
   assignIncident: async (incidentId: string, teamName = "Rapid Response Alpha"): Promise<any> => {
     const res = await fetch(`${API_BASE}/incidents/${incidentId}/assign`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ team_name: teamName }),
     });
     return res.json();
   },
 
   getLiveSensors: async (): Promise<SensorData[]> => {
-    const res = await fetch(`${API_BASE}/sensors/live`);
+    const res = await fetch(`${API_BASE}/sensors/live`, { headers: authHeaders() });
+    if (!res.ok) return [];
     return res.json();
   },
 
   triggerScenarioStep: async (step: number, zoneId = "ZONE_A"): Promise<any> => {
     const res = await fetch(`${API_BASE}/simulator/scenario/trigger`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ step, zone_id: zoneId }),
     });
     return res.json();
   },
 
   resetSimulator: async (): Promise<any> => {
-    const res = await fetch(`${API_BASE}/simulator/reset`, { method: "POST" });
+    const res = await fetch(`${API_BASE}/simulator/reset`, {
+      method: "POST",
+      headers: authHeaders(),
+    });
     return res.json();
   },
 
   getFieldAssignments: async (): Promise<FieldAssignment[]> => {
-    const res = await fetch(`${API_BASE}/field/assignments`);
+    const res = await fetch(`${API_BASE}/field/assignments`, { headers: authHeaders() });
+    if (!res.ok) return [];
     return res.json();
   },
 
   submitFieldUpdate: async (assignmentId: number, statusChange: string, notes: string, actor = "Tech Dave"): Promise<any> => {
     const res = await fetch(`${API_BASE}/field/updates?assignment_id=${assignmentId}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ actor, status_change: statusChange, notes }),
     });
     return res.json();

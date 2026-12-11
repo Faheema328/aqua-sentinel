@@ -1,5 +1,6 @@
 import React from 'react';
-import { Droplet, ShieldCheck, RefreshCw, Play, ShieldAlert, Radio } from 'lucide-react';
+import { Droplet, ShieldCheck, RefreshCw, Play, ShieldAlert, Radio, LogIn, LogOut } from 'lucide-react';
+import type { AuthUser } from './LoginModal';
 
 interface HeaderProps {
   activeRole: 'AUTHORITY' | 'FIELD' | 'CITIZEN';
@@ -10,6 +11,9 @@ interface HeaderProps {
   onResetDemo: () => void;
   isSimulating: boolean;
   onOpenCitizenModal: () => void;
+  authUser: AuthUser | null;
+  onOpenLoginModal: () => void;
+  onLogout: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -20,7 +24,10 @@ export const Header: React.FC<HeaderProps> = ({
   onTriggerScenario,
   onResetDemo,
   isSimulating,
-  onOpenCitizenModal
+  onOpenCitizenModal,
+  authUser,
+  onOpenLoginModal,
+  onLogout
 }) => {
   return (
     <header className="bg-slate-900/90 border-b border-slate-800 backdrop-blur-md sticky top-0 z-50 px-4 py-2.5">
@@ -156,6 +163,35 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
+        {/* Right Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          {authUser ? (
+            <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs">
+              <span className="text-cyan-400 font-bold">{authUser.username}</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 font-semibold">
+                {authUser.role}
+              </span>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="text-slate-400 hover:text-rose-400 flex items-center gap-1 ml-1"
+                title="Logout"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Logout</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenLoginModal}
+              className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1.5 transition"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Sign In</span>
+            </button>
+          )}
+        </div>
       </div>
     </header>
   );

@@ -1,15 +1,24 @@
+import os
 import datetime
-from fastapi import FastAPI, Depends, HTTPException, Query
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Depends, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from database import engine, Base, get_db
-from models import Zone, Sensor, TelemetryReading, Complaint, Incident, IncidentEvidence, Assignment, FieldUpdate
+from models import Zone, Sensor, TelemetryReading, Complaint, Incident, IncidentEvidence, Assignment, FieldUpdate, User
 from schemas import (
     ComplaintCreate, ComplaintResponse, IncidentVerifyRequest, 
-    IncidentAssignRequest, FieldUpdateRequest, ScenarioTriggerRequest
+    IncidentAssignRequest, FieldUpdateRequest, ScenarioTriggerRequest,
+    LoginRequest, TokenResponse, UserCreateRequest, UserResponse
 )
+from auth import (
+    hash_password, verify_password, create_access_token,
+    get_current_user, require_roles, bootstrap_initial_authority,
+    get_jwt_secret, VALID_ROLES
+)
+from rate_limit import rate_limiter, get_client_ip
 from nlp_engine import NLPComplaintExtractor
 from fusion_engine import IncidentFusionEngine
 from trust_engine import calculate_sensor_data_trust
@@ -18,36 +27,105 @@ from simulator import TelemetrySimulator
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    get_jwt_secret()  # Fail fast in production if AQUA_JWT_SECRET is missing/weak
+    db = next(get_db())
+    TelemetrySimulator.seed_initial_data(db)
+    bootstrap_initial_authority(db)
+    yield
+
+_IS_PROD = os.environ.get("AQUA_ENV", "development").lower() == "production"
+
 app = FastAPI(
     title="Aqua-Sentinel API",
     description="Explainable Urban Water Early-Warning & Response Intelligence Engine",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url=None if _IS_PROD else "/docs",
+    redoc_url=None if _IS_PROD else "/redoc",
+    openapi_url=None if _IS_PROD else "/openapi.json",
 )
 
-# Enable CORS for React Frontend
+def get_allowed_origins() -> List[str]:
+    raw = os.environ.get("ALLOWED_ORIGINS", "")
+    if raw.strip():
+        return [o.strip() for o in raw.split(",") if o.strip()]
+    if os.environ.get("AQUA_ENV", "development").lower() == "production":
+        return []
+    return ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+# Enable CORS for configured React Frontend origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=get_allowed_origins(),
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
-
-@app.on_event("startup")
-def startup_event():
-    db = next(get_db())
-    TelemetrySimulator.seed_initial_data(db)
 
 @app.get("/api/v1/health")
 def health_check():
-    return {"status": "ONLINE", "system": "Aqua-Sentinel Intelligence Engine", "timestamp": datetime.datetime.utcnow()}
+    return {"status": "ONLINE", "system": "Aqua-Sentinel Intelligence Engine", "timestamp": datetime.datetime.now(datetime.UTC)}
+
+
+# --------------------------------------------------------------------------
+# 0. AUTHENTICATION & USER PROVISIONING
+# --------------------------------------------------------------------------
+
+@app.post("/api/v1/auth/login", response_model=TokenResponse)
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    rate_limiter.check(f"login:{get_client_ip(request)}", max_requests=10, window_seconds=60)
+    user = db.query(User).filter(User.username == payload.username, User.is_active == True).first()  # noqa: E712
+    if not user or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    token = create_access_token(user)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "username": user.username,
+        "role": user.role,
+        "team_name": user.team_name,
+    }
+
+
+@app.get("/api/v1/auth/me", response_model=UserResponse)
+def get_me(current_user: User = Depends(get_current_user)):
+    return current_user
+
+
+@app.post("/api/v1/auth/users", response_model=UserResponse, status_code=201)
+def create_user(
+    payload: UserCreateRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles("AUTHORITY")),
+):
+    rate_limiter.check(f"create_user:{admin.username}", max_requests=10, window_seconds=60)
+    if payload.role not in VALID_ROLES:
+        raise HTTPException(status_code=400, detail=f"Invalid role. Allowed: {sorted(VALID_ROLES)}")
+    if payload.role == "FIELD_TEAM" and not payload.team_name:
+        raise HTTPException(status_code=400, detail="FIELD_TEAM users must have a team_name")
+    if db.query(User).filter(User.username == payload.username).first():
+        raise HTTPException(status_code=409, detail="Username already exists")
+    user = User(
+        username=payload.username,
+        password_hash=hash_password(payload.password),
+        role=payload.role,
+        team_name=payload.team_name,
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
 
 # --------------------------------------------------------------------------
 # 1. CITIZEN COMPLAINT ENDPOINTS
 # --------------------------------------------------------------------------
 
 @app.post("/api/v1/complaints", response_model=ComplaintResponse)
-def submit_complaint(payload: ComplaintCreate, db: Session = Depends(get_db)):
+def submit_complaint(payload: ComplaintCreate, request: Request, db: Session = Depends(get_db)):
+    rate_limiter.check(f"complaints:{get_client_ip(request)}", max_requests=15, window_seconds=60)
     """
     Submits citizen complaint.
     Runs NLP extraction for symptom, scope, and time clues.
@@ -79,7 +157,11 @@ def submit_complaint(payload: ComplaintCreate, db: Session = Depends(get_db)):
     return complaint
 
 @app.get("/api/v1/complaints", response_model=List[ComplaintResponse])
-def list_complaints(limit: int = 50, db: Session = Depends(get_db)):
+def list_complaints(
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("AUTHORITY")),
+):
     return db.query(Complaint).order_by(Complaint.created_at.desc()).limit(limit).all()
 
 # --------------------------------------------------------------------------
@@ -87,7 +169,10 @@ def list_complaints(limit: int = 50, db: Session = Depends(get_db)):
 # --------------------------------------------------------------------------
 
 @app.get("/api/v1/incidents/active")
-def get_active_incidents(db: Session = Depends(get_db)):
+def get_active_incidents(
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("AUTHORITY", "FIELD_TEAM")),
+):
     incidents = db.query(Incident).filter(Incident.status != "RESOLVED").order_by(Incident.evidence_score.desc()).all()
     results = []
     for inc in incidents:
@@ -110,24 +195,34 @@ def get_active_incidents(db: Session = Depends(get_db)):
     return results
 
 @app.post("/api/v1/incidents/{incident_id}/verify")
-def verify_incident(incident_id: str, payload: IncidentVerifyRequest, db: Session = Depends(get_db)):
+def verify_incident(
+    incident_id: str,
+    payload: IncidentVerifyRequest,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("AUTHORITY")),
+):
     inc = db.query(Incident).filter(Incident.id == incident_id).first()
     if not inc:
         raise HTTPException(status_code=404, detail="Incident not found")
     
     inc.status = "VERIFIED"
-    inc.updated_at = datetime.datetime.utcnow()
+    inc.updated_at = datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
     db.commit()
     return {"status": "SUCCESS", "incident_id": inc.id, "new_status": inc.status, "verified_by": payload.operator_name}
 
 @app.post("/api/v1/incidents/{incident_id}/assign")
-def assign_incident(incident_id: str, payload: IncidentAssignRequest, db: Session = Depends(get_db)):
+def assign_incident(
+    incident_id: str,
+    payload: IncidentAssignRequest,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("AUTHORITY")),
+):
     inc = db.query(Incident).filter(Incident.id == incident_id).first()
     if not inc:
         raise HTTPException(status_code=404, detail="Incident not found")
     
     inc.status = "ASSIGNED"
-    inc.updated_at = datetime.datetime.utcnow()
+    inc.updated_at = datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
     
     assignment = Assignment(
         incident_id=inc.id,
@@ -155,8 +250,14 @@ def assign_incident(incident_id: str, payload: IncidentAssignRequest, db: Sessio
 # --------------------------------------------------------------------------
 
 @app.get("/api/v1/field/assignments")
-def get_field_assignments(db: Session = Depends(get_db)):
-    assignments = db.query(Assignment).order_by(Assignment.assigned_at.desc()).all()
+def get_field_assignments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("AUTHORITY", "FIELD_TEAM")),
+):
+    query = db.query(Assignment)
+    if current_user.role == "FIELD_TEAM":
+        query = query.filter(Assignment.team_name == current_user.team_name)
+    assignments = query.order_by(Assignment.assigned_at.desc()).all()
     res = []
     for a in assignments:
         inc = db.query(Incident).filter(Incident.id == a.incident_id).first()
@@ -177,10 +278,17 @@ def get_field_assignments(db: Session = Depends(get_db)):
     return res
 
 @app.post("/api/v1/field/updates")
-def submit_field_update(payload: FieldUpdateRequest, assignment_id: int = Query(...), db: Session = Depends(get_db)):
+def submit_field_update(
+    payload: FieldUpdateRequest,
+    assignment_id: int = Query(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("AUTHORITY", "FIELD_TEAM")),
+):
     assignment = db.query(Assignment).filter(Assignment.id == assignment_id).first()
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
+    if current_user.role == "FIELD_TEAM" and assignment.team_name != current_user.team_name:
+        raise HTTPException(status_code=403, detail="Cannot update another team's assignment")
 
     valid_statuses = ["INVESTIGATING", "CONFIRMED", "NO_ISSUE_FOUND", "RESOLVED"]
     if payload.status_change not in valid_statuses:
@@ -190,7 +298,7 @@ def submit_field_update(payload: FieldUpdateRequest, assignment_id: int = Query(
     inc = db.query(Incident).filter(Incident.id == assignment.incident_id).first()
     if inc:
         inc.status = payload.status_change
-        inc.updated_at = datetime.datetime.utcnow()
+        inc.updated_at = datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
 
     update = FieldUpdate(
         assignment_id=assignment.id,
@@ -208,7 +316,10 @@ def submit_field_update(payload: FieldUpdateRequest, assignment_id: int = Query(
 # --------------------------------------------------------------------------
 
 @app.get("/api/v1/sensors/live")
-def get_live_sensors(db: Session = Depends(get_db)):
+def get_live_sensors(
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("AUTHORITY", "FIELD_TEAM")),
+):
     # Trigger subtle background variation cycle
     TelemetrySimulator.run_normal_cycle(db)
     
@@ -246,11 +357,20 @@ def get_live_sensors(db: Session = Depends(get_db)):
 # --------------------------------------------------------------------------
 
 @app.post("/api/v1/simulator/scenario/trigger")
-def trigger_scenario(payload: ScenarioTriggerRequest, db: Session = Depends(get_db)):
+def trigger_scenario(
+    payload: ScenarioTriggerRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("AUTHORITY")),
+):
+    rate_limiter.check(f"sim_trigger:{user.username}", max_requests=20, window_seconds=60)
     res = TelemetrySimulator.trigger_scenario_step(db, step=payload.step, zone_id=payload.zone_id or "ZONE_A")
     return res
 
 @app.post("/api/v1/simulator/reset")
-def reset_simulator(db: Session = Depends(get_db)):
+def reset_simulator(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("AUTHORITY")),
+):
+    rate_limiter.check(f"sim_reset:{user.username}", max_requests=10, window_seconds=60)
     res = TelemetrySimulator.reset_demo_state(db)
     return res

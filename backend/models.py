@@ -41,7 +41,7 @@ class TelemetryReading(Base):
     flow_rate_lpm = Column(Float, nullable=False)
     data_trust_score = Column(Float, nullable=False, default=1.0) # 0.0 - 1.0
     is_anomaly = Column(Boolean, default=False)
-    recorded_at = Column(DateTime, default=datetime.datetime.utcnow)
+    recorded_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC).replace(tzinfo=None))
     
     sensor = relationship("Sensor", back_populates="telemetry")
 
@@ -59,7 +59,7 @@ class Complaint(Base):
     zone_id = Column(String(50), ForeignKey("zones.id"), nullable=False)
     grid_id = Column(String(50), nullable=False)
     is_simulated = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC).replace(tzinfo=None))
     
     zone = relationship("Zone", back_populates="complaints")
 
@@ -76,8 +76,8 @@ class Incident(Base):
     data_trust_score = Column(Float, nullable=False)
     lat = Column(Float, nullable=False)
     lng = Column(Float, nullable=False)
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC).replace(tzinfo=None))
+    updated_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC).replace(tzinfo=None))
     
     zone = relationship("Zone", back_populates="incidents")
     evidences = relationship("IncidentEvidence", back_populates="incident", cascade="all, delete-orphan")
@@ -103,7 +103,7 @@ class Assignment(Base):
     incident_id = Column(String(50), ForeignKey("incidents.id"), nullable=False)
     team_name = Column(String(100), nullable=False)
     status = Column(String(30), default="ASSIGNED")
-    assigned_at = Column(DateTime, default=datetime.datetime.utcnow)
+    assigned_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC).replace(tzinfo=None))
     
     incident = relationship("Incident", back_populates="assignments")
     updates = relationship("FieldUpdate", back_populates="assignment", cascade="all, delete-orphan")
@@ -117,6 +117,18 @@ class FieldUpdate(Base):
     actor = Column(String(100), nullable=False)
     status_change = Column(String(30), nullable=False)
     notes = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC).replace(tzinfo=None))
     
     assignment = relationship("Assignment", back_populates="updates")
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, unique=True, index=True, nullable=False)
+    password_hash = Column(String, nullable=False)
+    role = Column(String, nullable=False)  # CITIZEN, AUTHORITY, FIELD_TEAM
+    team_name = Column(String, nullable=True)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC).replace(tzinfo=None))

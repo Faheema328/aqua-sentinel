@@ -5,11 +5,15 @@ import { SignalFeed } from './components/SignalFeed';
 import { EvidenceInspector } from './components/EvidenceInspector';
 import { CitizenModal } from './components/CitizenModal';
 import { FieldApp } from './components/FieldApp';
+import { LoginModal } from './components/LoginModal';
+import type { AuthUser } from './components/LoginModal';
 import { api } from './services/api';
 import type { SensorData, Incident, Complaint } from './services/api';
 
 export function App() {
   const [activeRole, setActiveRole] = useState<'AUTHORITY' | 'FIELD' | 'CITIZEN'>('AUTHORITY');
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [sensors, setSensors] = useState<SensorData[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
@@ -17,13 +21,14 @@ export function App() {
   const [isCitizenModalOpen, setIsCitizenModalOpen] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
 
-  // Poll backend data every 3 seconds for real-time synchronization
+  // Poll backend data every 3 seconds only when authenticated, respecting role permissions
   const fetchData = useCallback(async () => {
+    if (!authUser) return;
     try {
       const [sensorRes, incidentRes, complaintRes] = await Promise.all([
         api.getLiveSensors(),
         api.getActiveIncidents(),
-        api.getComplaints()
+        authUser.role === 'AUTHORITY' ? api.getComplaints() : Promise.resolve([])
       ]);
 
       setSensors(sensorRes);
@@ -41,13 +46,20 @@ export function App() {
     } catch (err) {
       console.error("Polling error:", err);
     }
-  }, [selectedIncidentId]);
+  }, [authUser, selectedIncidentId]);
 
   useEffect(() => {
+    if (!authUser) {
+      setSensors([]);
+      setIncidents([]);
+      setComplaints([]);
+      setSelectedIncidentId(null);
+      return;
+    }
     fetchData();
     const interval = setInterval(fetchData, 3000);
     return () => clearInterval(interval);
-  }, [fetchData]);
+  }, [authUser, fetchData]);
 
   // Scenario Simulator Trigger Handler
   const handleTriggerScenario = async (step: number) => {
@@ -126,7 +138,26 @@ export function App() {
         onResetDemo={handleResetDemo}
         isSimulating={isSimulating}
         onOpenCitizenModal={() => setIsCitizenModalOpen(true)}
+        authUser={authUser}
+        onOpenLoginModal={() => setIsLoginModalOpen(true)}
+        onLogout={() => {
+          api.logout();
+          setAuthUser(null);
+          setActiveRole('AUTHORITY');
+        }}
       />
+
+      {isLoginModalOpen && (
+        <LoginModal
+          onClose={() => setIsLoginModalOpen(false)}
+          onSuccess={(user) => {
+            setAuthUser(user);
+            if (user.role === 'FIELD_TEAM') setActiveRole('FIELD');
+            else setActiveRole('AUTHORITY');
+            fetchData();
+          }}
+        />
+      )}
 
       {/* Main View Area */}
       {activeRole === 'FIELD' ? (

@@ -30,7 +30,7 @@ class IncidentFusionEngine:
             return None
 
         # Fetch recent complaints in zone (last 4 hours)
-        cutoff_time = datetime.datetime.utcnow() - datetime.timedelta(hours=4)
+        cutoff_time = datetime.datetime.now(datetime.UTC).replace(tzinfo=None) - datetime.timedelta(hours=4)
         complaints = db.query(Complaint).filter(
             Complaint.zone_id == zone_id,
             Complaint.created_at >= cutoff_time
@@ -148,7 +148,7 @@ class IncidentFusionEngine:
             else:
                 incident.evidence_score = evidence_score
                 incident.data_trust_score = overall_trust_pct
-                incident.updated_at = datetime.datetime.utcnow()
+                incident.updated_at = datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
                 db.commit()
 
             # Replace Evidences in DB

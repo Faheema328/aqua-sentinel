@@ -65,7 +65,7 @@ class TelemetrySimulator:
                 TelemetryReading.sensor_id == sensor.id
             ).order_by(TelemetryReading.recorded_at.desc()).first()
             
-            if latest and latest.is_anomaly and (datetime.datetime.utcnow() - latest.recorded_at).total_seconds() < 600:
+            if latest and latest.is_anomaly and (datetime.datetime.now(datetime.UTC).replace(tzinfo=None) - latest.recorded_at).total_seconds() < 600:
                 target_p = latest.pressure_psi + random.uniform(-0.5, 0.5)
                 is_anom = True
             else:
@@ -75,7 +75,7 @@ class TelemetrySimulator:
             flow = 120.0 + random.uniform(-5.0, 5.0)
             
             trust_info = calculate_sensor_data_trust(
-                latest_reading_time=datetime.datetime.utcnow(),
+                latest_reading_time=datetime.datetime.now(datetime.UTC).replace(tzinfo=None),
                 pressure_psi=target_p,
                 flow_rate_lpm=flow,
                 baseline_pressure=sensor.baseline_pressure
@@ -87,7 +87,7 @@ class TelemetrySimulator:
                 flow_rate_lpm=round(flow, 1),
                 data_trust_score=trust_info["trust_factor"],
                 is_anomaly=is_anom,
-                recorded_at=datetime.datetime.utcnow()
+                recorded_at=datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
             )
             db.add(reading)
         db.commit()
@@ -104,7 +104,7 @@ class TelemetrySimulator:
         if not zone:
             return {"error": "Zone not found"}
 
-        now = datetime.datetime.utcnow()
+        now = datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
 
         if step == 1:
             complaint = Complaint(
