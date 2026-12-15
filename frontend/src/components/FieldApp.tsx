@@ -1,43 +1,54 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
 import type { FieldAssignment } from '../services/api';
+import type { AuthUser } from './LoginModal';
+import { formatIST } from '../utils/time';
 import { Wrench, MapPin, ShieldAlert, CheckCircle, AlertTriangle, Send, RefreshCw, ChevronLeft } from 'lucide-react';
 
 interface FieldAppProps {
+  authUser: AuthUser | null;
   onBackToAuthority: () => void;
 }
 
-export const FieldApp: React.FC<FieldAppProps> = ({ onBackToAuthority }) => {
+export const FieldApp: React.FC<FieldAppProps> = ({ authUser, onBackToAuthority }) => {
   const [assignments, setAssignments] = useState<FieldAssignment[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [notes, setNotes] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
-  const fetchAssignments = async () => {
+  const fetchAssignments = useCallback(async () => {
+    if (!authUser) return;
     try {
       const data = await api.getFieldAssignments();
       setAssignments(data);
-      if (data.length > 0 && selectedId === null) {
-        setSelectedId(data[0].assignment_id);
-      }
+      setSelectedId((prev) => (data.length > 0 && prev === null ? data[0].assignment_id : prev));
     } catch (err) {
       console.error(err);
     }
-  };
+  }, [authUser]);
 
   useEffect(() => {
-    fetchAssignments();
-    const timer = setInterval(fetchAssignments, 3000);
-    return () => clearInterval(timer);
-  }, []);
+    if (!authUser) return;
+    const initialTimer = setTimeout(() => {
+      void fetchAssignments();
+    }, 0);
+    const timer = setInterval(() => {
+      void fetchAssignments();
+    }, 3000);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(timer);
+    };
+  }, [authUser, fetchAssignments]);
 
   const selected = assignments.find(a => a.assignment_id === selectedId);
 
   const handleStatusUpdate = async (statusChange: string) => {
     if (!selectedId) return;
     setIsUpdating(true);
+    const technicianIdentity = authUser?.team_name || authUser?.username || 'Field Technician';
     try {
-      await api.submitFieldUpdate(selectedId, statusChange, notes || `Status updated to ${statusChange}`, 'Tech Dave');
+      await api.submitFieldUpdate(selectedId, statusChange, notes || `Status updated to ${statusChange}`, technicianIdentity);
       setNotes('');
       await fetchAssignments();
     } finally {
@@ -45,8 +56,24 @@ export const FieldApp: React.FC<FieldAppProps> = ({ onBackToAuthority }) => {
     }
   };
 
+  if (!authUser) {
+    return (
+      <div className="max-w-md mx-auto mt-16 p-6 bg-slate-900/80 border border-slate-800 rounded-2xl text-center space-y-3">
+        <Wrench className="w-8 h-8 text-cyan-400 mx-auto" />
+        <h2 className="text-sm font-bold text-slate-100">Field Dispatch Portal</h2>
+        <p className="text-xs text-slate-400">Sign in with a Field Team account to view and update assigned tickets.</p>
+        <button
+          onClick={onBackToAuthority}
+          className="px-4 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700"
+        >
+          Back to Authority Dashboard
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="max-w-xl mx-auto h-[calc(100vh-80px)] flex flex-col p-4">
+    <div className="max-w-4xl mx-auto h-[calc(100vh-68px)] flex flex-col p-4">
       
       {/* Top Header */}
       <div className="flex items-center justify-between bg-slate-900/90 border border-slate-800 p-3 rounded-2xl mb-3 backdrop-blur-md shadow-lg">
@@ -76,7 +103,7 @@ export const FieldApp: React.FC<FieldAppProps> = ({ onBackToAuthority }) => {
         {/* Ticket Selector Pill */}
         <div className="space-y-1.5">
           <div className="text-[10px] uppercase font-bold text-slate-400">Assigned Maintenance Tickets</div>
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
             {assignments.length === 0 ? (
               <div className="text-xs text-slate-500 py-2">No active field tickets assigned.</div>
             ) : (
@@ -137,7 +164,7 @@ export const FieldApp: React.FC<FieldAppProps> = ({ onBackToAuthority }) => {
                   onClick={() => handleStatusUpdate('CONFIRMED')}
                   className="py-2 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-bold text-xs transition flex items-center justify-center gap-1.5"
                 >
-                  <ShieldAlert className="w-3.5 h-3.5" /> Confirm Leak / Break
+                  <ShieldAlert className="w-3.5 h-3.5" /> Report Leak / Break Finding
                 </button>
 
                 <button
@@ -187,7 +214,7 @@ export const FieldApp: React.FC<FieldAppProps> = ({ onBackToAuthority }) => {
                   <div key={idx} className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 text-xs space-y-0.5">
                     <div className="flex justify-between font-mono text-[10px] text-slate-400">
                       <span className="font-bold text-cyan-400">{u.actor}</span>
-                      <span>{new Date(u.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span>{formatIST(u.created_at)} IST</span>
                     </div>
                     <p className="text-slate-200 text-[11px]">{u.notes}</p>
                   </div>

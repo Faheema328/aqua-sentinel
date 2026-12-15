@@ -1,12 +1,19 @@
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from typing import List, Optional
 import datetime
 
 class ComplaintCreate(BaseModel):
-    text: str = Field(..., max_length=500)
+    text: str = Field(..., min_length=1, max_length=500)
     lat: float
     lng: float
     zone_id: Optional[str] = "ZONE_A"
+
+    @field_validator("text")
+    @classmethod
+    def text_must_not_be_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Complaint text cannot be empty or whitespace-only")
+        return v.strip()
 
 class ComplaintResponse(BaseModel):
     id: int

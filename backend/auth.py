@@ -118,3 +118,26 @@ def bootstrap_initial_authority(db: Session) -> None:
             )
         )
         db.commit()
+
+
+def bootstrap_dev_field_team(db: Session) -> None:
+    """Provision a dev-only FIELD_TEAM user when explicitly configured via env vars outside production."""
+    if os.environ.get("AQUA_ENV", "development").lower() == "production":
+        return
+    username = os.environ.get("AQUA_BOOTSTRAP_FIELD_USER")
+    password = os.environ.get("AQUA_BOOTSTRAP_FIELD_PASSWORD")
+    if not username or not password:
+        return
+    team_name = os.environ.get("AQUA_BOOTSTRAP_FIELD_TEAM", "Team Alpha")
+    existing = db.query(User).filter(User.username == username).first()
+    if not existing:
+        db.add(
+            User(
+                username=username,
+                password_hash=hash_password(password),
+                role="FIELD_TEAM",
+                team_name=team_name,
+                is_active=True,
+            )
+        )
+        db.commit()

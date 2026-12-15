@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { Incident, Complaint } from '../services/api';
+import { formatIST } from '../utils/time';
 import { AlertTriangle, MessageSquare, Radio, ShieldCheck, ChevronRight } from 'lucide-react';
 
 interface SignalFeedProps {
@@ -61,10 +62,17 @@ export const SignalFeed: React.FC<SignalFeedProps> = ({
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
         {activeTab === 'INCIDENTS' ? (
           incidents.length === 0 ? (
-            <div className="p-8 text-center text-slate-500 space-y-2">
-              <ShieldCheck className="w-10 h-10 mx-auto text-slate-700 stroke-[1.5]" />
-              <p className="text-xs font-medium">No active water anomaly incidents detected.</p>
-              <p className="text-[10px] text-slate-600">Trigger scenario step 3 to simulate a fused incident.</p>
+            <div className="p-5 text-center text-slate-400 space-y-3 bg-slate-950/50 border border-slate-800/80 rounded-xl">
+              <ShieldCheck className="w-9 h-9 mx-auto text-cyan-400 stroke-[1.5]" />
+              <div className="space-y-1">
+                <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 uppercase tracking-wider">
+                  Simulated Demo Data
+                </span>
+                <p className="text-xs font-semibold text-slate-200">No active incidents detected.</p>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Click <strong className="text-cyan-400">Launch Demo</strong> in the header to simulate a pipe burst, inspect explainable evidence, verify as Authority, and dispatch a Field Team.
+                </p>
+              </div>
             </div>
           ) : (
             incidents.map(inc => {
@@ -116,7 +124,7 @@ export const SignalFeed: React.FC<SignalFeedProps> = ({
                     <span className="flex items-center gap-1 font-mono text-emerald-400">
                       <ShieldCheck className="w-3 h-3" /> Data Trust: {inc.data_trust_score}%
                     </span>
-                    <span className="font-mono">{new Date(inc.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span className="font-mono">{formatIST(inc.created_at)} IST</span>
                   </div>
                 </div>
               );
@@ -142,7 +150,7 @@ export const SignalFeed: React.FC<SignalFeedProps> = ({
                       {c.symptom}
                     </span>
                     <span className="text-[10px] font-mono text-slate-500">
-                      {new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatIST(c.created_at)} IST
                     </span>
                   </div>
 

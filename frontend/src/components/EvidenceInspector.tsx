@@ -14,6 +14,7 @@ export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({
   onAssign
 }) => {
   const [teamName, setTeamName] = useState('Rapid Response Team Alpha');
+  const [showBreakdown, setShowBreakdown] = useState(true);
 
   if (!incident) {
     return (
@@ -82,30 +83,27 @@ export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({
           </div>
         </div>
 
-        {/* Technically Honest Architecture Disclaimer */}
-        <div className="p-2.5 rounded-xl bg-slate-950/80 border border-cyan-500/30 text-[11px] text-slate-300 space-y-1">
-          <div className="font-bold text-cyan-400 flex items-center gap-1.5 text-xs">
-            <Zap className="w-3.5 h-3.5" /> Deterministic Incident Fusion Engine
-          </div>
-          <p className="text-slate-400 leading-tight">
-            AI/NLP parses unstructured citizen text. Correlation scoring is performed by a 100% deterministic spatial-temporal engine.
-          </p>
-          <p className="text-emerald-400/90 text-[10px] font-semibold">
-            "The Data Trust Layer reduces the risk of unreliable sensor data contributing to false alerts."
-          </p>
-        </div>
-
         {/* Explainable Evidence Breakdown List with Mathematical Sum Verification */}
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-300 border-b border-slate-800 pb-1.5">
-            <span className="flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-cyan-400" />
-              Evidence Score Math Breakdown
-            </span>
-            <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${isMathMatched ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border-rose-500/40'}`}>
-              Sum: {roundedSum} / 100 {isMathMatched ? '✓ MATCHE D' : 'Mismatch'}
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowBreakdown((prev) => !prev)}
+            className="w-full flex items-center justify-between text-xs font-bold text-slate-300 border-b border-slate-800 pb-1.5 hover:text-cyan-400 transition"
+          >
+            <span>Evidence Breakdown ({incident.evidences.length} items)</span>
+            <span className="text-[10px] text-cyan-400">{showBreakdown ? 'Hide' : 'Show'}</span>
+          </button>
+          {showBreakdown && (
+            <>
+              <div className="flex items-center justify-between text-xs font-bold text-slate-300">
+                <span className="flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-cyan-400" />
+                  Evidence Score Math Breakdown
+                </span>
+                <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${isMathMatched ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border-rose-500/40'}`}>
+                  Sum: {roundedSum} / 100 {isMathMatched ? '✓ MATCHED' : 'Mismatch'}
+                </span>
+              </div>
 
           <div className="space-y-2">
             {incident.evidences.map((ev, idx) => {
@@ -139,6 +137,8 @@ export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({
               );
             })}
           </div>
+            </>
+          )}
         </div>
 
         {/* HUMAN VERIFICATION WORKFLOW ACTION BAR */}

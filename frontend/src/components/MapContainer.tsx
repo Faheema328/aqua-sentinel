@@ -29,12 +29,12 @@ export const MapContainer: React.FC<MapContainerProps> = ({
       center: [12.8794, 80.0526],
       zoom: 14,
       zoomControl: true,
-      attributionControl: false
+      attributionControl: true
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      subdomains: 'abcd',
+      attribution: '&copy; OpenStreetMap contributors',
     }).addTo(map);
 
     const layerGroup = L.layerGroup().addTo(map);

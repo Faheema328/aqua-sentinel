@@ -49,16 +49,17 @@ export function App() {
   }, [authUser, selectedIncidentId]);
 
   useEffect(() => {
-    if (!authUser) {
-      setSensors([]);
-      setIncidents([]);
-      setComplaints([]);
-      setSelectedIncidentId(null);
-      return;
-    }
-    fetchData();
-    const interval = setInterval(fetchData, 3000);
-    return () => clearInterval(interval);
+    if (!authUser) return;
+    const initialTimer = setTimeout(() => {
+      void fetchData();
+    }, 0);
+    const interval = setInterval(() => {
+      void fetchData();
+    }, 3000);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
   }, [authUser, fetchData]);
 
   // Scenario Simulator Trigger Handler
@@ -143,6 +144,10 @@ export function App() {
         onLogout={() => {
           api.logout();
           setAuthUser(null);
+          setSensors([]);
+          setIncidents([]);
+          setComplaints([]);
+          setSelectedIncidentId(null);
           setActiveRole('AUTHORITY');
         }}
       />
@@ -162,7 +167,7 @@ export function App() {
       {/* Main View Area */}
       {activeRole === 'FIELD' ? (
         <main className="flex-1 overflow-y-auto bg-slate-950">
-          <FieldApp onBackToAuthority={() => setActiveRole('AUTHORITY')} />
+          <FieldApp authUser={authUser} onBackToAuthority={() => setActiveRole('AUTHORITY')} />
         </main>
       ) : (
         <main className="flex-1 p-3 gap-3 grid grid-cols-1 lg:grid-cols-12 overflow-hidden bg-slate-950">

@@ -74,3 +74,7 @@
   animation: sensorPulse 2s infinite;
   border-radius: 50%;
 }
+
+.leaflet-tile-pane {
+  filter: grayscale(100%) invert(100%) brightness(75%) contrast(115%);
+}

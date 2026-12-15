@@ -15,7 +15,7 @@ from schemas import (
 )
 from auth import (
     hash_password, verify_password, create_access_token,
-    get_current_user, require_roles, bootstrap_initial_authority,
+    get_current_user, require_roles, bootstrap_initial_authority, bootstrap_dev_field_team,
     get_jwt_secret, VALID_ROLES
 )
 from rate_limit import rate_limiter, get_client_ip
@@ -33,6 +33,7 @@ async def lifespan(_app: FastAPI):
     db = next(get_db())
     TelemetrySimulator.seed_initial_data(db)
     bootstrap_initial_authority(db)
+    bootstrap_dev_field_team(db)
     yield
 
 _IS_PROD = os.environ.get("AQUA_ENV", "development").lower() == "production"
