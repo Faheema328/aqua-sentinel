@@ -118,6 +118,12 @@ def bootstrap_initial_authority(db: Session) -> None:
             )
         )
         db.commit()
+    elif os.environ.get("AQUA_BOOTSTRAP_ADMIN_RESET", "").lower() == "true":
+        if not verify_password(password, existing.password_hash) or existing.role != "AUTHORITY" or not existing.is_active:
+            existing.password_hash = hash_password(password)
+            existing.role = "AUTHORITY"
+            existing.is_active = True
+            db.commit()
 
 
 def bootstrap_dev_field_team(db: Session) -> None:

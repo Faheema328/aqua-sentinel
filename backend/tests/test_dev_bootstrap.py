@@ -49,3 +49,32 @@ def test_bootstrap_dev_field_team_creates_user_in_dev(monkeypatch):
     assert user.team_name == "Team Alpha"
     assert user.is_active is True
     assert verify_password("FieldPass123!", user.password_hash)
+
+
+def test_bootstrap_initial_authority_reset_only_when_flagged(monkeypatch):
+    from auth import bootstrap_initial_authority, hash_password
+
+    db = _make_session()
+    db.add(
+        User(
+            username="authority_admin",
+            password_hash=hash_password("OldPassword123!"),
+            role="AUTHORITY",
+            team_name=None,
+            is_active=True,
+        )
+    )
+    db.commit()
+
+    monkeypatch.setenv("AQUA_BOOTSTRAP_ADMIN_USER", "authority_admin")
+    monkeypatch.setenv("AQUA_BOOTSTRAP_ADMIN_PASSWORD", "NewPassword123!")
+    monkeypatch.delenv("AQUA_BOOTSTRAP_ADMIN_RESET", raising=False)
+    bootstrap_initial_authority(db)
+
+    user = db.query(User).filter(User.username == "authority_admin").first()
+    assert verify_password("OldPassword123!", user.password_hash)
+
+    monkeypatch.setenv("AQUA_BOOTSTRAP_ADMIN_RESET", "true")
+    bootstrap_initial_authority(db)
+    db.refresh(user)
+    assert verify_password("NewPassword123!", user.password_hash)
