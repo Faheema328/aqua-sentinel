@@ -84,13 +84,26 @@ export interface FieldAssignment {
   }[];
 }
 
-let authToken: string | null = null;
+const TOKEN_STORAGE_KEY = "aqua_sentinel_token";
+let authToken: string | null = typeof window !== "undefined" ? window.localStorage.getItem(TOKEN_STORAGE_KEY) : null;
 
 export const setAuthToken = (token: string | null) => {
   authToken = token;
+  if (typeof window !== "undefined") {
+    if (token) {
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  }
 };
 
-export const getAuthToken = () => authToken;
+export const getAuthToken = () => {
+  if (!authToken && typeof window !== "undefined") {
+    authToken = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  }
+  return authToken;
+};
 
 const authHeaders = (extra: Record<string, string> = {}): Record<string, string> => {
   const headers: Record<string, string> = { ...extra };
@@ -117,6 +130,16 @@ export const api = {
 
   logout: () => {
     setAuthToken(null);
+  },
+
+  getMe: async () => {
+    const res = await fetch(`${API_BASE}/auth/me`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) {
+      throw new Error("Session expired or invalid");
+    }
+    return res.json();
   },
 
   getHealth: async () => {

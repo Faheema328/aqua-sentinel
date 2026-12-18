@@ -7,7 +7,7 @@ import { CitizenModal } from './components/CitizenModal';
 import { FieldApp } from './components/FieldApp';
 import { LoginModal } from './components/LoginModal';
 import type { AuthUser } from './components/LoginModal';
-import { api } from './services/api';
+import { api, getAuthToken } from './services/api';
 import type { SensorData, Incident, Complaint } from './services/api';
 
 export function App() {
@@ -20,6 +20,32 @@ export function App() {
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [isCitizenModalOpen, setIsCitizenModalOpen] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
+
+  // Restore authenticated session on startup if a bearer token exists
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token) return;
+    let cancelled = false;
+    api.getMe()
+      .then((user) => {
+        if (cancelled) return;
+        setAuthUser({
+          username: user.username,
+          role: user.role,
+          team_name: user.team_name,
+        });
+        if (user.role === 'FIELD_TEAM') setActiveRole('FIELD');
+      })
+      .catch(() => {
+        if (!cancelled) {
+          api.logout();
+          setAuthUser(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Poll backend data every 3 seconds only when authenticated, respecting role permissions
   const fetchData = useCallback(async () => {
