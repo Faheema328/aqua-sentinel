@@ -8,6 +8,7 @@ interface HeaderProps {
   avgDataTrust: number;
   activeIncidentCount: number;
   onTriggerScenario: (step: number) => void;
+  onLaunchDemo: () => void;
   onResetDemo: () => void;
   isSimulating: boolean;
   onOpenCitizenModal: () => void;
@@ -22,6 +23,7 @@ export const Header: React.FC<HeaderProps> = ({
   avgDataTrust,
   activeIncidentCount,
   onTriggerScenario,
+  onLaunchDemo,
   onResetDemo,
   isSimulating,
   onOpenCitizenModal,
@@ -128,9 +130,7 @@ export const Header: React.FC<HeaderProps> = ({
                 return;
               }
               setShowDemoControls(true);
-              onTriggerScenario(1);
-              setTimeout(() => onTriggerScenario(2), 400);
-              setTimeout(() => onTriggerScenario(3), 800);
+              onLaunchDemo();
             }}
             className="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-[0_0_12px_rgba(6,182,212,0.35)] transition flex items-center gap-1.5 disabled:opacity-50"
             title={authUser ? 'Run full simulated pipe burst demo (Steps 1–3)' : 'Sign in to launch simulated demo'}

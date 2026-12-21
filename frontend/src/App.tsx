@@ -101,6 +101,21 @@ export function App() {
     }
   };
 
+  // Full Demo Launch Handler (runs Steps 1 -> 2 -> 3 sequentially with a single refresh)
+  const handleLaunchDemo = async () => {
+    setIsSimulating(true);
+    try {
+      await api.triggerScenarioStep(1, "ZONE_A");
+      await api.triggerScenarioStep(2, "ZONE_A");
+      await api.triggerScenarioStep(3, "ZONE_A");
+      await fetchData();
+    } catch (err) {
+      console.error("Launch demo error:", err);
+    } finally {
+      setIsSimulating(false);
+    }
+  };
+
   // Reset Demo State Handler
   const handleResetDemo = async () => {
     setIsSimulating(true);
@@ -162,6 +177,7 @@ export function App() {
         avgDataTrust={avgDataTrust}
         activeIncidentCount={incidents.length}
         onTriggerScenario={handleTriggerScenario}
+        onLaunchDemo={handleLaunchDemo}
         onResetDemo={handleResetDemo}
         isSimulating={isSimulating}
         onOpenCitizenModal={() => setIsCitizenModalOpen(true)}
