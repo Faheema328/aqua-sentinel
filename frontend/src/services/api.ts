@@ -115,17 +115,30 @@ const authHeaders = (extra: Record<string, string> = {}): Record<string, string>
 
 export const api = {
   login: async (username: string, password: string) => {
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
-    });
-    if (!res.ok) {
-      throw new Error("Invalid credentials");
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    try {
+      const res = await fetch(`${API_BASE}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Invalid credentials" }));
+        throw new Error(err.detail || "Invalid credentials");
+      }
+      const data = await res.json();
+      setAuthToken(data.access_token);
+      return data;
+    } catch (err: any) {
+      if (err?.name === "AbortError") {
+        throw new Error("Request timed out. The server may be waking up—please try again.");
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeoutId);
     }
-    const data = await res.json();
-    setAuthToken(data.access_token);
-    return data;
   },
 
   logout: () => {
