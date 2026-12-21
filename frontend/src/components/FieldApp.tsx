@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../services/api';
 import type { FieldAssignment } from '../services/api';
 import type { AuthUser } from './LoginModal';
@@ -15,15 +15,19 @@ export const FieldApp: React.FC<FieldAppProps> = ({ authUser, onBackToAuthority 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [notes, setNotes] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
+  const isFetchingRef = useRef(false);
 
   const fetchAssignments = useCallback(async () => {
-    if (!authUser) return;
+    if (!authUser || isFetchingRef.current) return;
+    isFetchingRef.current = true;
     try {
       const data = await api.getFieldAssignments();
       setAssignments(data);
       setSelectedId((prev) => (data.length > 0 && prev === null ? data[0].assignment_id : prev));
     } catch (err) {
       console.error(err);
+    } finally {
+      isFetchingRef.current = false;
     }
   }, [authUser]);
 

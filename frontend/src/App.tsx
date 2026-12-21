@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { MapContainer } from './components/MapContainer';
 import { SignalFeed } from './components/SignalFeed';
@@ -20,6 +20,7 @@ export function App() {
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [isCitizenModalOpen, setIsCitizenModalOpen] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
+  const isFetchingRef = useRef(false);
 
   // Restore authenticated session on startup if a bearer token exists
   useEffect(() => {
@@ -49,7 +50,8 @@ export function App() {
 
   // Poll backend data every 3 seconds only when authenticated, respecting role permissions
   const fetchData = useCallback(async () => {
-    if (!authUser) return;
+    if (!authUser || isFetchingRef.current) return;
+    isFetchingRef.current = true;
     try {
       const [sensorRes, incidentRes, complaintRes] = await Promise.all([
         api.getLiveSensors(),
@@ -71,6 +73,8 @@ export function App() {
       }
     } catch (err) {
       console.error("Polling error:", err);
+    } finally {
+      isFetchingRef.current = false;
     }
   }, [authUser, selectedIncidentId]);
 
