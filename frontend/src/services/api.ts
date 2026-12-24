@@ -115,29 +115,53 @@ const authHeaders = (extra: Record<string, string> = {}): Record<string, string>
 
 export const api = {
   login: async (username: string, password: string) => {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    const attemptLogin = async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
+      try {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+          signal: controller.signal,
+        });
+        if (res.status >= 502 && res.status <= 504) {
+          throw new Error(`TRANSIENT_${res.status}`);
+        }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: "Invalid credentials" }));
+          throw new Error(err.detail || "Invalid credentials");
+        }
+        const data = await res.json();
+        setAuthToken(data.access_token);
+        return data;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    };
+
     try {
-      const res = await fetch(`${API_BASE}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-        signal: controller.signal,
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: "Invalid credentials" }));
-        throw new Error(err.detail || "Invalid credentials");
-      }
-      const data = await res.json();
-      setAuthToken(data.access_token);
-      return data;
+      return await attemptLogin();
     } catch (err: any) {
-      if (err?.name === "AbortError") {
-        throw new Error("Request timed out. The server may be waking up—please try again.");
+      const isTransient =
+        err?.name === "AbortError" ||
+        err?.name === "TypeError" ||
+        (typeof err?.message === "string" && err.message.startsWith("TRANSIENT_"));
+      if (!isTransient) {
+        throw err;
       }
-      throw err;
-    } finally {
-      clearTimeout(timeoutId);
+      await new Promise((r) => setTimeout(r, 1500));
+      try {
+        return await attemptLogin();
+      } catch (retryErr: any) {
+        if (retryErr?.name === "AbortError") {
+          throw new Error("Request timed out. The server may be waking up—please try again.");
+        }
+        if (typeof retryErr?.message === "string" && retryErr.message.startsWith("TRANSIENT_")) {
+          throw new Error("Server is waking up. Please try again in a few seconds.");
+        }
+        throw retryErr;
+      }
     }
   },
 
