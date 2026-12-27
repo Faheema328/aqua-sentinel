@@ -107,7 +107,7 @@ export const FieldApp: React.FC<FieldAppProps> = ({ authUser, onBackToAuthority 
           </span>
         </div>
 
-        <button onClick={fetchAssignments} className="p-1 text-slate-400 hover:text-slate-200">
+        <button onClick={() => void fetchAssignments(true)} className="p-1 text-slate-400 hover:text-slate-200">
           <RefreshCw className="w-4 h-4" />
         </button>
       </div>
