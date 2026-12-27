@@ -37,8 +37,10 @@ export const FieldApp: React.FC<FieldAppProps> = ({ authUser, onBackToAuthority 
       void fetchAssignments();
     }, 0);
     const timer = setInterval(() => {
-      void fetchAssignments();
-    }, 3000);
+      if (!document.hidden) {
+        void fetchAssignments();
+      }
+    }, 15000);
     return () => {
       clearTimeout(initialTimer);
       clearInterval(timer);

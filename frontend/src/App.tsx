@@ -84,8 +84,10 @@ export function App() {
       void fetchData();
     }, 0);
     const interval = setInterval(() => {
-      void fetchData();
-    }, 3000);
+      if (!document.hidden) {
+        void fetchData();
+      }
+    }, 15000);
     return () => {
       clearTimeout(initialTimer);
       clearInterval(interval);
