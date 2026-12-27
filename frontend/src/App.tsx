@@ -149,7 +149,10 @@ export function App() {
   const handleVerifyIncident = async (id: string) => {
     try {
       await api.verifyIncident(id);
-      await fetchData(true);
+      setIncidents((prev) =>
+        prev.map((inc) => (inc.id === id ? { ...inc, status: 'VERIFIED' } : inc))
+      );
+      void fetchData(true);
     } catch (err) {
       console.error("Verify error:", err);
     }
@@ -159,7 +162,10 @@ export function App() {
   const handleAssignIncident = async (id: string, teamName: string) => {
     try {
       await api.assignIncident(id, teamName);
-      await fetchData(true);
+      setIncidents((prev) =>
+        prev.map((inc) => (inc.id === id ? { ...inc, status: 'ASSIGNED' } : inc))
+      );
+      void fetchData(true);
     } catch (err) {
       console.error("Assign error:", err);
     }

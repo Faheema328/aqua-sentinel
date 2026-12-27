@@ -259,10 +259,29 @@ def get_field_assignments(
     if current_user.role == "FIELD_TEAM":
         query = query.filter(Assignment.team_name == current_user.team_name)
     assignments = query.order_by(Assignment.assigned_at.desc()).all()
+    if not assignments:
+        return []
+
+    incident_ids = {a.incident_id for a in assignments}
+    incidents_by_id = {
+        inc.id: inc
+        for inc in db.query(Incident).filter(Incident.id.in_(incident_ids)).all()
+    }
+
+    assignment_ids = [a.id for a in assignments]
+    updates_by_aid: dict[int, list] = {aid: [] for aid in assignment_ids}
+    for u in (
+        db.query(FieldUpdate)
+        .filter(FieldUpdate.assignment_id.in_(assignment_ids))
+        .order_by(FieldUpdate.created_at.desc())
+        .all()
+    ):
+        updates_by_aid[u.assignment_id].append(u)
+
     res = []
     for a in assignments:
-        inc = db.query(Incident).filter(Incident.id == a.incident_id).first()
-        updates = db.query(FieldUpdate).filter(FieldUpdate.assignment_id == a.id).order_by(FieldUpdate.created_at.desc()).all()
+        inc = incidents_by_id.get(a.incident_id)
+        updates = updates_by_aid.get(a.id, [])
         res.append({
             "assignment_id": a.id,
             "incident_id": a.incident_id,
@@ -325,11 +344,21 @@ def get_live_sensors(
     TelemetrySimulator.run_normal_cycle(db)
     
     sensors = db.query(Sensor).all()
+    sensor_ids = [s.id for s in sensors]
+    latest_by_sensor: dict[str, TelemetryReading] = {}
+    if sensor_ids:
+        for reading in (
+            db.query(TelemetryReading)
+            .filter(TelemetryReading.sensor_id.in_(sensor_ids))
+            .order_by(TelemetryReading.recorded_at.desc())
+            .all()
+        ):
+            if reading.sensor_id not in latest_by_sensor:
+                latest_by_sensor[reading.sensor_id] = reading
+
     results = []
     for s in sensors:
-        latest = db.query(TelemetryReading).filter(
-            TelemetryReading.sensor_id == s.id
-        ).order_by(TelemetryReading.recorded_at.desc()).first()
+        latest = latest_by_sensor.get(s.id)
         
         trust_info = calculate_sensor_data_trust(
             latest_reading_time=latest.recorded_at if latest else None,

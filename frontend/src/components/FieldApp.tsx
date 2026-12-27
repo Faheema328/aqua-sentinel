@@ -63,9 +63,29 @@ export const FieldApp: React.FC<FieldAppProps> = ({ authUser, onBackToAuthority 
     setIsUpdating(true);
     const technicianIdentity = authUser?.team_name || authUser?.username || 'Field Technician';
     try {
-      await api.submitFieldUpdate(selectedId, statusChange, notes || `Status updated to ${statusChange}`, technicianIdentity);
+      const updateNotes = notes || `Status updated to ${statusChange}`;
+      await api.submitFieldUpdate(selectedId, statusChange, updateNotes, technicianIdentity);
       setNotes('');
-      await fetchAssignments(true);
+      setAssignments((prev) =>
+        prev.map((a) =>
+          a.assignment_id === selectedId
+            ? {
+                ...a,
+                status: statusChange,
+                updates: [
+                  {
+                    actor: technicianIdentity,
+                    status_change: statusChange,
+                    notes: updateNotes,
+                    created_at: new Date().toISOString(),
+                  },
+                  ...a.updates,
+                ],
+              }
+            : a
+        )
+      );
+      void fetchAssignments(true);
     } finally {
       setIsUpdating(false);
     }
