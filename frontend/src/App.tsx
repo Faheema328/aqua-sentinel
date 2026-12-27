@@ -21,6 +21,7 @@ export function App() {
   const [isCitizenModalOpen, setIsCitizenModalOpen] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
   const isFetchingRef = useRef(false);
+  const queuedFetchRef = useRef(false);
 
   // Restore authenticated session on startup if a bearer token exists
   useEffect(() => {
@@ -48,9 +49,13 @@ export function App() {
     };
   }, []);
 
-  // Poll backend data every 3 seconds only when authenticated, respecting role permissions
-  const fetchData = useCallback(async () => {
-    if (!authUser || isFetchingRef.current) return;
+  // Poll backend data every 15 seconds only when authenticated, respecting role permissions
+  const fetchData = useCallback(async (force = false) => {
+    if (!authUser) return;
+    if (isFetchingRef.current) {
+      if (force) queuedFetchRef.current = true;
+      return;
+    }
     isFetchingRef.current = true;
     try {
       const [sensorRes, incidentRes, complaintRes] = await Promise.all([
@@ -75,6 +80,10 @@ export function App() {
       console.error("Polling error:", err);
     } finally {
       isFetchingRef.current = false;
+      if (queuedFetchRef.current) {
+        queuedFetchRef.current = false;
+        void fetchData(false);
+      }
     }
   }, [authUser, selectedIncidentId]);
 
@@ -140,7 +149,7 @@ export function App() {
   const handleVerifyIncident = async (id: string) => {
     try {
       await api.verifyIncident(id);
-      await fetchData();
+      await fetchData(true);
     } catch (err) {
       console.error("Verify error:", err);
     }
@@ -150,7 +159,7 @@ export function App() {
   const handleAssignIncident = async (id: string, teamName: string) => {
     try {
       await api.assignIncident(id, teamName);
-      await fetchData();
+      await fetchData(true);
     } catch (err) {
       console.error("Assign error:", err);
     }

@@ -16,9 +16,14 @@ export const FieldApp: React.FC<FieldAppProps> = ({ authUser, onBackToAuthority 
   const [notes, setNotes] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
   const isFetchingRef = useRef(false);
+  const queuedFetchRef = useRef(false);
 
-  const fetchAssignments = useCallback(async () => {
-    if (!authUser || isFetchingRef.current) return;
+  const fetchAssignments = useCallback(async (force = false) => {
+    if (!authUser) return;
+    if (isFetchingRef.current) {
+      if (force) queuedFetchRef.current = true;
+      return;
+    }
     isFetchingRef.current = true;
     try {
       const data = await api.getFieldAssignments();
@@ -28,6 +33,10 @@ export const FieldApp: React.FC<FieldAppProps> = ({ authUser, onBackToAuthority 
       console.error(err);
     } finally {
       isFetchingRef.current = false;
+      if (queuedFetchRef.current) {
+        queuedFetchRef.current = false;
+        void fetchAssignments(false);
+      }
     }
   }, [authUser]);
 
@@ -56,7 +65,7 @@ export const FieldApp: React.FC<FieldAppProps> = ({ authUser, onBackToAuthority 
     try {
       await api.submitFieldUpdate(selectedId, statusChange, notes || `Status updated to ${statusChange}`, technicianIdentity);
       setNotes('');
-      await fetchAssignments();
+      await fetchAssignments(true);
     } finally {
       setIsUpdating(false);
     }

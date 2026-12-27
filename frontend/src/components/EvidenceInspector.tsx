@@ -4,8 +4,8 @@ import { ShieldCheck, CheckCircle2, UserPlus, MapPin, Zap, Info, Check } from 'l
 
 interface EvidenceInspectorProps {
   incident: Incident | null;
-  onVerify: (id: string) => void;
-  onAssign: (id: string, teamName: string) => void;
+  onVerify: (id: string) => Promise<void> | void;
+  onAssign: (id: string, teamName: string) => Promise<void> | void;
 }
 
 export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({
@@ -15,6 +15,8 @@ export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({
 }) => {
   const [teamName, setTeamName] = useState('Rapid Response Team Alpha');
   const [showBreakdown, setShowBreakdown] = useState(true);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [isAssigning, setIsAssigning] = useState(false);
 
   if (!incident) {
     return (
@@ -153,11 +155,20 @@ export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({
 
           {!isVerified ? (
             <button
-              onClick={() => onVerify(incident.id)}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2"
+              disabled={isVerifying}
+              onClick={async () => {
+                if (isVerifying) return;
+                setIsVerifying(true);
+                try {
+                  await onVerify(incident.id);
+                } finally {
+                  setIsVerifying(false);
+                }
+              }}
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
-              Human Operator: Verify Anomaly (AI_DETECTED ➔ VERIFIED)
+              {isVerifying ? 'Verifying...' : 'Human Operator: Verify Anomaly (AI_DETECTED ➔ VERIFIED)'}
             </button>
           ) : (
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
@@ -177,10 +188,19 @@ export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({
                   className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-400"
                 />
                 <button
-                  onClick={() => onAssign(incident.id, teamName)}
-                  className="px-4 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition shrink-0 flex items-center gap-1"
+                  disabled={isAssigning}
+                  onClick={async () => {
+                    if (isAssigning) return;
+                    setIsAssigning(true);
+                    try {
+                      await onAssign(incident.id, teamName);
+                    } finally {
+                      setIsAssigning(false);
+                    }
+                  }}
+                  className="px-4 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition shrink-0 flex items-center gap-1 disabled:opacity-50"
                 >
-                  <UserPlus className="w-3.5 h-3.5" /> Dispatch (VERIFIED ➔ ASSIGNED)
+                  <UserPlus className="w-3.5 h-3.5" /> {isAssigning ? 'Dispatching...' : 'Dispatch (VERIFIED ➔ ASSIGNED)'}
                 </button>
               </div>
             </div>
