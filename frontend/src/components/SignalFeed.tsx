@@ -21,7 +21,7 @@ export const SignalFeed: React.FC<SignalFeedProps> = ({
   const [activeTab, setActiveTab] = useState<'INCIDENTS' | 'SIGNALS'>('INCIDENTS');
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-2xl backdrop-blur-md flex flex-col h-full overflow-hidden shadow-xl">
+    <div className="bg-gradient-to-b from-slate-900/90 to-slate-950/90 border border-slate-800/90 rounded-2xl backdrop-blur-md flex flex-col h-full overflow-hidden shadow-xl">
       
       {/* Feed Header Tabs */}
       <div className="p-3 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
@@ -86,7 +86,7 @@ export const SignalFeed: React.FC<SignalFeedProps> = ({
                 <div
                   key={inc.id}
                   onClick={() => onSelectIncident(inc.id)}
-                  className={`p-3.5 rounded-xl border transition-all cursor-pointer relative overflow-hidden ${
+                  className={`p-3.5 rounded-xl border transition-all duration-200 cursor-pointer relative overflow-hidden hover:-translate-y-0.5 ${
                     isSelected
                       ? 'bg-slate-800/90 border-cyan-500 shadow-[0_0_20px_rgba(6,182,212,0.2)]'
                       : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'

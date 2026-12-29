@@ -34,7 +34,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [showDemoControls, setShowDemoControls] = useState(false);
 
   return (
-    <header className="bg-slate-900/90 border-b border-slate-800 backdrop-blur-md sticky top-0 z-50 px-4 py-1.5">
+    <header className="bg-gradient-to-r from-slate-900/95 via-slate-900/90 to-slate-950/95 border-b border-cyan-500/20 backdrop-blur-md sticky top-0 z-50 px-4 py-1.5 shadow-lg shadow-slate-950/50">
       <div className="max-w-[1920px] mx-auto flex flex-col xl:flex-row xl:items-center justify-between gap-2">
         
         {/* Left Branding */}

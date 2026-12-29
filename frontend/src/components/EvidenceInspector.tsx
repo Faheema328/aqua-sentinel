@@ -43,7 +43,7 @@ export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({
   const isMathMatched = Math.abs(roundedSum - incident.evidence_score) < 0.2;
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-2xl backdrop-blur-md flex flex-col h-full overflow-hidden shadow-xl">
+    <div className="bg-gradient-to-b from-slate-900/90 to-slate-950/90 border border-slate-800/90 rounded-2xl backdrop-blur-md flex flex-col h-full overflow-hidden shadow-xl">
       
       {/* Header */}
       <div className="p-4 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between">
