@@ -33,6 +33,7 @@
 .leaflet-control-zoom {
   border: 1px solid rgba(51, 65, 85, 0.5) !important;
   background: rgba(15, 23, 42, 0.85) !important;
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border-radius: 8px !important;
   overflow: hidden;
@@ -50,6 +51,7 @@
   background: rgba(15, 23, 42, 0.95) !important;
   color: #f1f5f9 !important;
   border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border-radius: 12px !important;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5) !important;
