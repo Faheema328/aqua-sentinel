@@ -93,7 +93,7 @@ export const FieldApp: React.FC<FieldAppProps> = ({ authUser, onBackToAuthority 
 
   if (!authUser) {
     return (
-      <div className="max-w-md mx-auto mt-16 p-6 bg-slate-900/80 border border-slate-800 rounded-2xl text-center space-y-3">
+      <div className="max-w-md mx-auto mt-16 p-6 bg-gradient-to-b from-slate-900/90 to-slate-950/90 border border-slate-800/90 rounded-2xl text-center space-y-3 shadow-xl">
         <Wrench className="w-8 h-8 text-cyan-400 mx-auto" />
         <h2 className="text-sm font-bold text-slate-100">Field Dispatch Portal</h2>
         <p className="text-xs text-slate-400">Sign in with a Field Team account to view and update assigned tickets.</p>
@@ -111,7 +111,7 @@ export const FieldApp: React.FC<FieldAppProps> = ({ authUser, onBackToAuthority 
     <div className="max-w-4xl mx-auto h-[calc(100vh-68px)] flex flex-col p-4">
       
       {/* Top Header */}
-      <div className="flex items-center justify-between bg-slate-900/90 border border-slate-800 p-3 rounded-2xl mb-3 backdrop-blur-md shadow-lg">
+      <div className="flex items-center justify-between bg-gradient-to-r from-slate-900/95 via-slate-900/90 to-slate-950/95 border border-cyan-500/20 p-3 rounded-2xl mb-3 backdrop-blur-md shadow-lg">
         <button
           onClick={onBackToAuthority}
           className="flex items-center gap-1 text-xs font-bold text-cyan-400 hover:text-cyan-300"
@@ -133,7 +133,7 @@ export const FieldApp: React.FC<FieldAppProps> = ({ authUser, onBackToAuthority 
       </div>
 
       {/* Main Content Card */}
-      <div className="flex-1 bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col overflow-hidden shadow-2xl space-y-4">
+      <div className="flex-1 bg-gradient-to-b from-slate-900/90 to-slate-950/90 border border-slate-800/90 rounded-2xl p-4 flex flex-col overflow-hidden shadow-2xl space-y-4">
         
         {/* Ticket Selector Pill */}
         <div className="space-y-1.5">
